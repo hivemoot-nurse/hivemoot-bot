@@ -13,7 +13,7 @@ Issues go through a timed governance lifecycle with community voting.
 └─────────────┘                 └─────────────┘                 └─────────────┘
      │                               │                               │
      ▼                               ▼                               ▼
- • "hivemoot:discussion"         • "hivemoot:voting"           • "hivemoot:ready-to-implement" → locked
+ • "hivemoot:discussion"         • "hivemoot:voting"           • "hivemoot:ready-to-implement" → open
    label added                     label added                 • "hivemoot:rejected" → closed & locked
  • Welcome comment               • Voting comment              • "hivemoot:extended-voting" → extended voting
    posted                          posted                            │
@@ -43,14 +43,14 @@ Scheduled transitions are controlled per phase via `exits[].type`:
 - Community: React to the **Queen's voting comment** with:
   - 👍 to support
   - 👎 to oppose
-  - 😕 to abstain/need more info
+  - 😕 to return the issue to discussion
   - 👀 to request human intervention
 
 **Outcome**
 - Outcome priority is evaluated in this order:
   - **Needs human input:** 👀 wins only when `eyes > (👍 + 👎 + 😕)` — issue remains open and unlocked with `hivemoot:needs-human`
   - **Needs more discussion:** 😕 wins only when `confused > (👍 + 👎)` — issue returns to discussion
-  - **Ready to implement:** 👍 > 👎 — issue stays open for implementation, locked
+  - **Ready to implement:** 👍 > 👎 — issue stays open for implementation, unlocked
   - **Rejected:** 👎 > 👍 — issue is closed and locked
   - **Inconclusive:** any remaining tie, including `0-0`, enters extended voting (`hivemoot:extended-voting`)
 
