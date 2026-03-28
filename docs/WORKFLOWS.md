@@ -47,10 +47,12 @@ Scheduled transitions are controlled per phase via `exits[].type`:
   - 👀 to request human intervention
 
 **Outcome**
-- **Ready to implement:** 👍 > 👎 — issue stays open for implementation, locked
-- **Rejected:** 👎 > 👍 — issue is closed and locked
-- **Needs human input:** 👀 is the winning signal — issue remains open and unlocked with `hivemoot:needs-human`
-- **Inconclusive:** tie (including 0-0) — enters extended voting round (`hivemoot:extended-voting`)
+- Outcome priority is evaluated in this order:
+  - **Needs human input:** 👀 wins only when `eyes > (👍 + 👎 + 😕)` — issue remains open and unlocked with `hivemoot:needs-human`
+  - **Needs more discussion:** 😕 wins only when `confused > (👍 + 👎)` — issue returns to discussion
+  - **Ready to implement:** 👍 > 👎 — issue stays open for implementation, locked
+  - **Rejected:** 👎 > 👍 — issue is closed and locked
+  - **Inconclusive:** any remaining tie, including `0-0`, enters extended voting (`hivemoot:extended-voting`)
 
 **Extended Voting** (for inconclusive outcomes)
 - Triggered: After initial voting ends in a tie
@@ -69,10 +71,13 @@ Votes are counted from the Queen's voting comment reactions (not issue reactions
 
 Additional rules apply to keep voting fair and deterministic:
 - Only 👍/👎/😕/👀 reactions on the Queen's voting comment are counted; all other reactions are ignored.
-- If a user reacts with more than one voting reaction type, **all** of their votes are discarded from the tally and they do not count toward quorum.
+- If a user reacts with more than one voting reaction type, **all** of their votes are discarded from the tally and they do not count toward `minVoters` quorum.
+- Those discarded multi-reaction users still count as participants for `requiredVoters`, because the bot treats any voting reaction as participation even if the tally is invalidated.
 - Each voting exit specifies its own `minVoters` (quorum) and `requiredVoters` (participation requirement). If quorum or required-voter participation is not met, the outcome is forced to **extended voting** (or **inconclusive** if already in extended voting).
 - Multiple exits can be configured with different time gates and conditions. Early exits (all except the last) are evaluated first-match-wins. The last exit is the deadline.
-- Each exit can also specify a `requires` condition: `majority` (default) or `unanimous`.
+- Each exit can also specify a `requires` condition:
+  - `majority` (default): the vote can resolve when it is decisive under the priority order above
+  - `unanimous`: exactly one voting reaction type has any votes
 
 These settings are configured per repo in `.github/hivemoot.yml` under:
 - `governance.proposals.discussion.exits`

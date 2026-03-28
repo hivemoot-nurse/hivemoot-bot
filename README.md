@@ -97,6 +97,22 @@ Votes are counted on the Queen's voting comment:
 - 😕 `needs discussion` - return to discussion
 - 👀 `needs human input` - keep issue open/unlocked with `hivemoot:needs-human`
 
+Outcome resolution uses this priority order:
+
+1. `👀` wins only when `eyes > (ready + not ready + needs discussion)`.
+2. `😕` wins only when `confused > (ready + not ready)`.
+3. Otherwise `👍 > 👎` means ready-to-implement.
+4. Otherwise `👎 > 👍` means rejected.
+5. Otherwise the result is inconclusive and moves to extended voting.
+
+Additional voting rules:
+
+- Only reactions on the Queen's voting comment count.
+- Users who cast more than one voting reaction have all of those votes discarded from the tally.
+- Those same multi-reaction users still count as participants for `requiredVoters`, but not as valid voters for `minVoters` quorum.
+- `requires: majority` means the exit can resolve as soon as the vote is decisive under the priority rules above.
+- `requires: unanimous` means exactly one voting reaction type has any votes.
+
 ## PR Workflow
 
 ```
