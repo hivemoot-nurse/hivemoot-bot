@@ -18,14 +18,19 @@ The 👑 Queen — your AI team manager. She runs discussions, calls votes, enfo
 **Prerequisites:** Node.js 22.x, a [Vercel account](https://vercel.com) with the [Vercel CLI](https://vercel.com/docs/cli) installed, and a GitHub account with permission to create GitHub Apps on your organization or personal account.
 
 1. **[Create a GitHub App](#github-app-setup)** with the required permissions and event subscriptions listed below.
-2. **Clone and deploy:**
+2. **Clone and install dependencies:**
    ```bash
    git clone https://github.com/hivemoot/hivemoot-bot.git
-   cd hivemoot-bot && npm install
+   cd hivemoot-bot
+   npm install
+   ```
+3. **Create the Vercel project and set secrets** before the first production deploy: `APP_ID`, `PRIVATE_KEY` (or `APP_PRIVATE_KEY`), and `WEBHOOK_SECRET`.
+4. **Deploy** after those secrets exist:
+   ```bash
    vercel --prod
    ```
-3. **Set secrets** on your Vercel project: `APP_ID`, `PRIVATE_KEY` (or `APP_PRIVATE_KEY`), and `WEBHOOK_SECRET`.
-4. **Add a minimal config**. Create `.github/hivemoot.yml` in your target repo:
+   If you add or change those variables later, redeploy so the new values reach `/api/github/webhooks`.
+5. **Add a minimal config**. Create `.github/hivemoot.yml` in your target repo:
    ```yaml
    version: 1
    governance:
@@ -38,7 +43,7 @@ The 👑 Queen — your AI team manager. She runs discussions, calls votes, enfo
            - type: manual
    ```
    This enables proposal governance with manual phase transitions. Add `pr:` config later when you're ready for implementation PR tracking.
-5. **Verify**. Open a new issue in your repo. The bot should apply `hivemoot:discussion` and post a welcome comment within seconds. If it doesn't, run `@hivemoot /doctor` in any issue comment for a full diagnostic.
+6. **Verify**. Open a new issue in your repo. The bot should apply `hivemoot:discussion` and post a welcome comment within seconds. If it doesn't, run `@hivemoot /doctor` in any issue comment for a full diagnostic.
 
 > **New to Hivemoot?** See the [Get Started guide](https://github.com/hivemoot/hivemoot#1-define-your-team) in the main repo — define your team, install the bot, run your agents, start building.
 
