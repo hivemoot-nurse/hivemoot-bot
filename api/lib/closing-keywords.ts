@@ -15,37 +15,48 @@ interface RepositoryRef {
 const CLOSING_KEYWORD_PATTERN =
   /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b\s*:?\s+([^\s]+)/gi;
 
-const ISSUE_NUMBER_PATTERN = /^#\d+$/;
-const QUALIFIED_REFERENCE_PATTERN = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#\d+$/;
-const ISSUE_URL_PATTERN = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/issues\/\d+$/i;
-
 function stripTrailingPunctuation(token: string): string {
-  return token.replace(/[),.;:!?]+$/, "");
+  return token.replace(/[),.;:!?"'`”]+$/, "");
 }
 
-function stripMarkdownCode(body: string): string {
-  return body
-    // Remove fenced code blocks (```...``` and ~~~...~~~)
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/~~~[\s\S]*?~~~/g, " ")
-    // Remove inline code spans (`...`)
-    .replace(/`[^`]*`/g, " ");
+function stripMarkdownCode(
+  body: string,
+  options?: { stripCode?: boolean; stripQuotedText?: boolean }
+): string {
+  const withoutCode = options?.stripCode
+    ? body
+        // Remove fenced code blocks (```...``` and ~~~...~~~)
+        .replace(/```[\s\S]*?```/g, " ")
+        .replace(/~~~[\s\S]*?~~~/g, " ")
+        // Remove inline code spans (`...`)
+        .replace(/`[^`]*`/g, " ")
+    : body;
+
+  if (!options?.stripQuotedText) {
+    return withoutCode;
+  }
+
+  return withoutCode
+    // Remove quoted example text such as "Closes #123".
+    .replace(/"[^"\n]*"/g, " ")
+    .replace(/“[^”\n]*”/g, " ");
 }
 
 /**
  * Issue numbers extracted from same-repo closing keyword references in a PR body.
- * Returns null when no closing keyword references are found at all.
  */
-function extractConfirmedClosingRefNumbers(
+function extractSameRepoClosingRefNumbers(
   body: string,
-  repository: RepositoryRef
-): Set<number> | null {
-  const searchableBody = stripMarkdownCode(body);
-  const confirmed = new Set<number>();
+  repository: RepositoryRef,
+  options?: { stripCode?: boolean; stripQuotedText?: boolean }
+): Set<number> {
+  const searchableBody = stripMarkdownCode(body, options);
+  const matchedIssueNumbers = new Set<number>();
   const normalizedOwner = repository.owner.toLowerCase();
   const normalizedRepo = repository.repo.toLowerCase();
+  const closingKeywordPattern = new RegExp(CLOSING_KEYWORD_PATTERN);
 
-  for (const match of searchableBody.matchAll(CLOSING_KEYWORD_PATTERN)) {
+  for (const match of searchableBody.matchAll(closingKeywordPattern)) {
     const rawTarget = match[1];
     if (!rawTarget) continue;
 
@@ -53,7 +64,7 @@ function extractConfirmedClosingRefNumbers(
 
     const simpleMatch = target.match(/^#(\d+)$/);
     if (simpleMatch) {
-      confirmed.add(parseInt(simpleMatch[1], 10));
+      matchedIssueNumbers.add(parseInt(simpleMatch[1], 10));
       continue;
     }
 
@@ -64,7 +75,7 @@ function extractConfirmedClosingRefNumbers(
         owner.toLowerCase() === normalizedOwner &&
         repo.toLowerCase() === normalizedRepo
       ) {
-        confirmed.add(parseInt(issueNumber, 10));
+        matchedIssueNumbers.add(parseInt(issueNumber, 10));
       }
       continue;
     }
@@ -76,20 +87,21 @@ function extractConfirmedClosingRefNumbers(
         owner.toLowerCase() === normalizedOwner &&
         repo.toLowerCase() === normalizedRepo
       ) {
-        confirmed.add(parseInt(issueNumber, 10));
+        matchedIssueNumbers.add(parseInt(issueNumber, 10));
       }
     }
   }
 
-  return confirmed.size > 0 ? confirmed : null;
+  return matchedIssueNumbers;
 }
 
 /**
  * Filter linked issues to those with a confirmed same-repo closing reference
- * in the PR body outside code spans.
+ * in the PR body outside code spans and quoted example text.
  *
- * Fail-safe: when no confirmed refs can be extracted, return the original
- * linked-issue list unchanged to avoid false negatives.
+ * When the raw body contains same-repo closing syntax at all, the local parser
+ * becomes authoritative so GitHub-linked issues only survive if they are still
+ * confirmed after stripping example text.
  */
 export function filterToConfirmedClosingRefs<T extends { number: number }>(
   linkedIssues: T[] | null | undefined,
@@ -100,10 +112,15 @@ export function filterToConfirmedClosingRefs<T extends { number: number }>(
     return linkedIssues ?? [];
   }
 
-  const confirmed = extractConfirmedClosingRefNumbers(prBody, repository);
-  if (!confirmed) {
+  const rawRefs = extractSameRepoClosingRefNumbers(prBody, repository);
+  if (rawRefs.size === 0) {
     return linkedIssues;
   }
+
+  const confirmed = extractSameRepoClosingRefNumbers(prBody, repository, {
+    stripCode: true,
+    stripQuotedText: true,
+  });
 
   return linkedIssues.filter((issue) => confirmed.has(issue.number));
 }
@@ -113,42 +130,8 @@ export function hasSameRepoClosingKeywordRef(body: string | null | undefined, re
     return false;
   }
 
-  const searchableBody = stripMarkdownCode(body);
-  const normalizedOwner = repository.owner.toLowerCase();
-  const normalizedRepo = repository.repo.toLowerCase();
-
-  for (const match of searchableBody.matchAll(CLOSING_KEYWORD_PATTERN)) {
-    const rawTarget = match[1];
-    if (!rawTarget) continue;
-
-    const target = stripTrailingPunctuation(rawTarget);
-    if (ISSUE_NUMBER_PATTERN.test(target)) {
-      return true;
-    }
-
-    const qualifiedMatch = target.match(QUALIFIED_REFERENCE_PATTERN);
-    if (qualifiedMatch) {
-      const [, owner, repo] = qualifiedMatch;
-      if (
-        owner.toLowerCase() === normalizedOwner &&
-        repo.toLowerCase() === normalizedRepo
-      ) {
-        return true;
-      }
-      continue;
-    }
-
-    const urlMatch = target.match(ISSUE_URL_PATTERN);
-    if (urlMatch) {
-      const [, owner, repo] = urlMatch;
-      if (
-        owner.toLowerCase() === normalizedOwner &&
-        repo.toLowerCase() === normalizedRepo
-      ) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  return extractSameRepoClosingRefNumbers(body, repository, {
+    stripCode: true,
+    stripQuotedText: true,
+  }).size > 0;
 }

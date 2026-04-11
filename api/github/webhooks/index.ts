@@ -20,10 +20,7 @@ import {
   disablePullRequestAutoMerge,
 } from "../../lib/graphql-queries.js";
 import { isAutoMergeNotEnabledError } from "../../lib/transient-error.js";
-import {
-  filterToConfirmedClosingRefs,
-  hasSameRepoClosingKeywordRef,
-} from "../../lib/closing-keywords.js";
+import { hasSameRepoClosingKeywordRef } from "../../lib/closing-keywords.js";
 import { filterByLabel } from "../../lib/types.js";
 import { validateEnv, getAppId } from "../../lib/env-validation.js";
 import {
@@ -154,7 +151,13 @@ export function app(probotApp: Probot): void {
       const issues = createIssueOperations(context.octokit, { appId });
       const prs = createPROperations(context.octokit, { appId });
       const [initialLinkedIssues, repoConfig] = await Promise.all([
-        getLinkedIssues(context.octokit, owner, repo, number),
+        getLinkedIssues(
+          context.octokit,
+          owner,
+          repo,
+          number,
+          context.payload.pull_request.body
+        ),
         loadRepositoryConfig(context.octokit, owner, repo),
       ]);
       if (!repoConfig) {
@@ -178,7 +181,13 @@ export function app(probotApp: Probot): void {
           "PR opened with closing keywords but no linked issues; retrying lookup"
         );
         await delay(PR_OPENED_LINK_RETRY_DELAY_MS);
-        linkedIssues = await getLinkedIssues(context.octokit, owner, repo, number);
+        linkedIssues = await getLinkedIssues(
+          context.octokit,
+          owner,
+          repo,
+          number,
+          context.payload.pull_request.body
+        );
         didRetry = true;
       }
 
@@ -213,11 +222,7 @@ export function app(probotApp: Probot): void {
           owner,
           repo,
           prNumber: number,
-          linkedIssues: filterToConfirmedClosingRefs(
-            linkedIssues,
-            context.payload.pull_request.body,
-            { owner, repo }
-          ),
+          linkedIssues,
           trigger: "opened",
           maxPRsPerIssue: repoConfig.governance.pr.maxPRsPerIssue,
           trustedReviewers: repoConfig.governance.pr.trustedReviewers,
@@ -264,7 +269,13 @@ export function app(probotApp: Probot): void {
       const issues = createIssueOperations(context.octokit, { appId });
       const prs = createPROperations(context.octokit, { appId });
       const [linkedIssues, repoConfig] = await Promise.all([
-        getLinkedIssues(context.octokit, owner, repo, number),
+        getLinkedIssues(
+          context.octokit,
+          owner,
+          repo,
+          number,
+          context.payload.pull_request.body
+        ),
         loadRepositoryConfig(context.octokit, owner, repo),
       ]);
       if (!repoConfig) {
@@ -315,11 +326,7 @@ export function app(probotApp: Probot): void {
           owner,
           repo,
           prNumber: number,
-          linkedIssues: filterToConfirmedClosingRefs(
-            linkedIssues,
-            context.payload.pull_request.body,
-            { owner, repo }
-          ),
+          linkedIssues,
           trigger: "updated",
           maxPRsPerIssue: repoConfig.governance.pr.maxPRsPerIssue,
           trustedReviewers: repoConfig.governance.pr.trustedReviewers,
@@ -486,7 +493,13 @@ export function app(probotApp: Probot): void {
       const issues = createIssueOperations(context.octokit, { appId });
       const prs = createPROperations(context.octokit, { appId });
       const [linkedIssues, repoConfig] = await Promise.all([
-        getLinkedIssues(context.octokit, owner, repo, number),
+        getLinkedIssues(
+          context.octokit,
+          owner,
+          repo,
+          number,
+          context.payload.pull_request.body
+        ),
         loadRepositoryConfig(context.octokit, owner, repo),
       ]);
       if (!repoConfig) {
@@ -503,11 +516,7 @@ export function app(probotApp: Probot): void {
           owner,
           repo,
           prNumber: number,
-          linkedIssues: filterToConfirmedClosingRefs(
-            linkedIssues,
-            context.payload.pull_request.body,
-            { owner, repo }
-          ),
+          linkedIssues,
           trigger: "edited",
           maxPRsPerIssue: repoConfig.governance.pr.maxPRsPerIssue,
           trustedReviewers: repoConfig.governance.pr.trustedReviewers,
@@ -596,7 +605,13 @@ export function app(probotApp: Probot): void {
       const issues = createIssueOperations(context.octokit, { appId });
       const prs = createPROperations(context.octokit, { appId });
       const [linkedIssues, repoConfig] = await Promise.all([
-        getLinkedIssues(context.octokit, owner, repo, prNumber),
+        getLinkedIssues(
+          context.octokit,
+          owner,
+          repo,
+          prNumber,
+          issue.body
+        ),
         loadRepositoryConfig(context.octokit, owner, repo),
       ]);
       if (!repoConfig) {
@@ -658,7 +673,13 @@ export function app(probotApp: Probot): void {
       const issues = createIssueOperations(context.octokit, { appId });
       const prs = createPROperations(context.octokit, { appId });
 
-      const linkedIssues = await getLinkedIssues(context.octokit, owner, repo, number);
+      const linkedIssues = await getLinkedIssues(
+        context.octokit,
+        owner,
+        repo,
+        number,
+        context.payload.pull_request.body
+      );
 
       // Clean governance labels from the merged PR
       const mergedPrRef = { owner, repo, prNumber: number };
@@ -711,7 +732,13 @@ export function app(probotApp: Probot): void {
       }
 
       const [linkedIssues] = await Promise.all([
-        getLinkedIssues(context.octokit, owner, repo, number),
+        getLinkedIssues(
+          context.octokit,
+          owner,
+          repo,
+          number,
+          context.payload.pull_request.body
+        ),
         // Leaderboard recalc only on approvals
         isApproval
           ? recalculateLeaderboardForPR(context.octokit, context.log, owner, repo, number)
@@ -729,11 +756,7 @@ export function app(probotApp: Probot): void {
             owner,
             repo,
             prNumber: number,
-            linkedIssues: filterToConfirmedClosingRefs(
-              linkedIssues,
-              context.payload.pull_request.body,
-              { owner, repo }
-            ),
+            linkedIssues,
             trigger: "updated",
             maxPRsPerIssue: repoConfig.governance.pr.maxPRsPerIssue,
             trustedReviewers: repoConfig.governance.pr.trustedReviewers,

@@ -144,6 +144,77 @@ describe("getLinkedIssues", () => {
     );
   });
 
+  it("should drop linked issues confirmed only inside quoted example text when prBody is provided", async () => {
+    vi.mocked(mockClient.graphql).mockResolvedValue({
+      repository: {
+        pullRequest: {
+          closingIssuesReferences: {
+            nodes: [
+              {
+                number: 191,
+                title: "False positive issue",
+                state: "OPEN",
+                labels: { nodes: [{ name: "hivemoot:ready-to-implement" }] },
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    const result = await getLinkedIssues(
+      mockClient,
+      "hivemoot",
+      "hivemoot-bot",
+      42,
+      'This PR explains why the old branch said "Closes #191".'
+    );
+
+    expect(result).toEqual([]);
+  });
+
+  it("should keep only real prose refs when GitHub also returns quoted examples", async () => {
+    vi.mocked(mockClient.graphql).mockResolvedValue({
+      repository: {
+        pullRequest: {
+          closingIssuesReferences: {
+            nodes: [
+              {
+                number: 191,
+                title: "Quoted example",
+                state: "OPEN",
+                labels: { nodes: [{ name: "hivemoot:ready-to-implement" }] },
+              },
+              {
+                number: 200,
+                title: "Real linked issue",
+                state: "OPEN",
+                labels: { nodes: [{ name: "hivemoot:ready-to-implement" }] },
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    const result = await getLinkedIssues(
+      mockClient,
+      "hivemoot",
+      "hivemoot-bot",
+      42,
+      'Fixes #200 because the docs used to say "Closes #191".'
+    );
+
+    expect(result).toEqual([
+      {
+        number: 200,
+        title: "Real linked issue",
+        state: "OPEN",
+        labels: { nodes: [{ name: "hivemoot:ready-to-implement" }] },
+      },
+    ]);
+  });
+
   it("should propagate GraphQL network errors to caller", async () => {
     vi.mocked(mockClient.graphql).mockRejectedValue(
       new Error("request to https://api.github.com/graphql failed, reason: connect ECONNRESET")

@@ -10,6 +10,7 @@
 import type { LinkedIssue, PullRequest } from "./types.js";
 import type { MergeMethod } from "./repo-config.js";
 import { logger } from "./logger.js";
+import { filterToConfirmedClosingRefs } from "./closing-keywords.js";
 
 /**
  * GraphQL client interface - minimal subset needed for our queries.
@@ -64,18 +65,25 @@ export async function getLinkedIssues(
   client: GraphQLClient,
   owner: string,
   repo: string,
-  prNumber: number
+  prNumber: number,
+  prBody?: string | null
 ): Promise<LinkedIssue[]> {
   const response = await client.graphql<LinkedIssuesResponse>(
     GET_LINKED_ISSUES_QUERY,
     { owner, repo, pr: prNumber }
   );
 
-  return (
+  const linkedIssues = (
     response.repository.pullRequest?.closingIssuesReferences.nodes.filter(
       (node): node is LinkedIssue => node !== null
     ) ?? []
   );
+
+  if (prBody === undefined) {
+    return linkedIssues;
+  }
+
+  return filterToConfirmedClosingRefs(linkedIssues, prBody, { owner, repo });
 }
 
 // ───────────────────────────────────────────────────────────────────────────────

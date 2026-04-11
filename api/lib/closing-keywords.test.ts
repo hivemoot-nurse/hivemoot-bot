@@ -110,7 +110,7 @@ describe("filterToConfirmedClosingRefs", () => {
     expect(filterToConfirmedClosingRefs(issues(5), body, repository)).toEqual(issues(5));
   });
 
-  it("fail-safes when the only ref appears in a fenced code block", () => {
+  it("drops linked issues when the only ref appears in a fenced code block", () => {
     const body = [
       "This PR explains the syntax.",
       "```",
@@ -119,7 +119,7 @@ describe("filterToConfirmedClosingRefs", () => {
       "The line above is example text only.",
     ].join("\n");
 
-    expect(filterToConfirmedClosingRefs(issues(191), body, repository)).toEqual(issues(191));
+    expect(filterToConfirmedClosingRefs(issues(191), body, repository)).toEqual([]);
   });
 
   it("drops a fenced-code ref when a real prose ref also exists", () => {
@@ -145,10 +145,27 @@ describe("filterToConfirmedClosingRefs", () => {
     );
   });
 
-  it("fail-safes when the only ref appears in inline code", () => {
+  it("drops linked issues when the only ref appears in inline code", () => {
     const body = "Use `Fixes #21` syntax in your PR body.";
 
-    expect(filterToConfirmedClosingRefs(issues(21), body, repository)).toEqual(issues(21));
+    expect(filterToConfirmedClosingRefs(issues(21), body, repository)).toEqual([]);
+  });
+
+  it("drops linked issues when the only ref appears inside double-quoted prose", () => {
+    const body = 'This PR explains why the old text said "Closes #191" in the template.';
+
+    expect(filterToConfirmedClosingRefs(issues(191), body, repository)).toEqual([]);
+  });
+
+  it("drops quoted example refs while keeping real prose refs", () => {
+    const body = [
+      "Fixes #200",
+      'The old docs said "Closes #191", which was misleading.',
+    ].join("\n");
+
+    expect(filterToConfirmedClosingRefs(issues(191, 200), body, repository)).toEqual(
+      issues(200)
+    );
   });
 
   it("returns the original list when body is null", () => {
